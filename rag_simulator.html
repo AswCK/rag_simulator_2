@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive RAG Simulator</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #050816;
+      --card: rgba(15, 23, 42, 0.75);
+      --border: rgba(255,255,255,0.08);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --secondary: #8b5cf6;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --shadow: 0 10px 30px rgba(0,0,0,0.4);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top left, #0f172a 0%, #050816 60%);
+      color: var(--text);
+      overflow-x: hidden;
+      padding: 30px;
+      min-height: 100vh;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      z-index: -2;
+    }
+
+    .glow {
+      position: fixed;
+      width: 500px;
+      height: 500px;
+      border-radius: 50%;
+      filter: blur(60px);
+      z-index: -1;
+      opacity: 0.3;
+    }
+
+    .g1 {
+      top: -100px;
+      left: -100px;
+      background: #38bdf8;
+    }
+
+    .g2 {
+      bottom: -100px;
+      right: -100px;
+      background: #8b5cf6;
+    }
+
+    .container {
+      max-width: 1450px;
+      margin: auto;
+    }
+
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    .hero h1 {
+      font-size: 56px;
+      margin-bottom: 18px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .gradient {
+      background: linear-gradient(to right, var(--primary), var(--secondary));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 900px;
+      margin: auto;
+      line-height: 1.8;
+      font-size: 16px;
+    }
+
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 18px;
+      margin-bottom: 40px;
+    }
+
+    .step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+      transition: 0.35s ease;
+    }
+
+    .step:hover {
+      transform: translateY(-5px);
+      border-color: rgba(56,189,248,0.25);
+    }
+
+    .step-number {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: linear-gradient(to right, var(--primary), var(--secondary));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+
+    .step h3 {
+      margin-bottom: 10px;
+      font-size: 18px;
+    }
+
+    .step p {
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 28px;
+      backdrop-filter: blur(16px);
+      box-shadow: var(--shadow);
+    }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+    }
+
+    .card-title h2 {
+      font-size: 24px;
+    }
+
+    .badge {
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(56,189,248,0.12);
+      color: var(--primary);
+      border: 1px solid rgba(56,189,248,0.25);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    textarea,
+    input {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.03);
+      color: var(--text);
+      border-radius: 18px;
+      padding: 18px;
+      font-size: 15px;
+      outline: none;
+      transition: 0.3s ease;
+      font-family: inherit;
+    }
+
+    textarea:focus,
+    input:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(56,189,248,0.08);
+    }
+
+    textarea {
+      min-height: 180px;
+      resize: vertical;
+      line-height: 1.8;
+    }
+
+    .button-group {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-top: 20px;
+    }
+
+    button {
+      border: none;
+      padding: 14px 20px;
+      border-radius: 16px;
+      cursor: pointer;
+      font-weight: 700;
+      transition: 0.3s ease;
+      font-family: inherit;
+    }
+
+    .primary-btn {
+      background: linear-gradient(to right, var(--primary), var(--secondary));
+      color: white;
+    }
+
+    .secondary-btn {
+      background: rgba(255,255,255,0.06);
+      color: white;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+
+    .chunk-grid {
+      display: grid;
+      gap: 14px;
+      margin-top: 22px;
+    }
+
+    .chunk {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 20px;
+      padding: 18px;
+      transition: 0.35s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .chunk:hover {
+      border-color: rgba(56,189,248,0.25);
+    }
+
+    .chunk-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .chunk-id {
+      font-size: 12px;
+      color: var(--primary);
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+
+    .score {
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(34,197,94,0.12);
+      color: #4ade80;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .chunk p {
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .vector-box {
+      margin-top: 14px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #67e8f9;
+      background: rgba(0,0,0,0.25);
+      padding: 14px;
+      border-radius: 14px;
+      overflow-x: auto;
+    }
+
+    .retrieved {
+      border-color: rgba(34,197,94,0.4);
+      box-shadow: 0 0 25px rgba(34,197,94,0.08);
+    }
+
+    .llm-box {
+      margin-top: 22px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 22px;
+      padding: 22px;
+    }
+
+    .llm-box h3 {
+      margin-bottom: 16px;
+    }
+
+    .llm-box p {
+      color: var(--muted);
+      line-height: 1.9;
+      font-size: 15px;
+    }
+
+    .flow {
+      margin-top: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .flow-box {
+      padding: 16px 22px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.08);
+      font-weight: 600;
+    }
+
+    .arrow {
+      font-size: 22px;
+      color: var(--primary);
+    }
+
+    .legend {
+      margin-top: 28px;
+      display: grid;
+      gap: 14px;
+    }
+
+    .legend-item {
+      padding: 18px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .legend-item h4 {
+      margin-bottom: 8px;
+    }
+
+    .legend-item p {
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    @media (max-width: 1200px) {
+      .pipeline {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 768px) {
+      .pipeline {
+        grid-template-columns: 1fr;
+      }
+
+      .hero h1 {
+        font-size: 40px;
+      }
+
+      body {
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="glow g1"></div>
+  <div class="glow g2"></div>
+
+  <div class="container">
+
+    <div class="hero">
+      <h1>
+        Interactive <span class="gradient">RAG Simulator</span>
+      </h1>
+
+      <p>
+        Learn how Retrieval-Augmented Generation works step-by-step. This simulator demonstrates document chunking, embeddings, vector databases, semantic retrieval, context building, and LLM answer generation.
+      </p>
+    </div>
+
+    <div class="pipeline">
+
+      <div class="step">
+        <div class="step-number">1</div>
+        <h3>Documents</h3>
+        <p>Raw enterprise documents, PDFs, tickets, SAP notes, and knowledge articles are added into the RAG pipeline.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-number">2</div>
+        <h3>Chunking</h3>
+        <p>Large documents are split into smaller semantic chunks so retrieval becomes more accurate and context-aware.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-number">3</div>
+        <h3>Embeddings</h3>
+        <p>Each chunk is converted into vector embeddings representing semantic meaning in high-dimensional space.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-number">4</div>
+        <h3>Vector Search</h3>
+        <p>User query embeddings are matched against stored vectors using semantic similarity search.</p>
+      </div>
+
+      <div class="step">
+        <div class="step-number">5</div>
+        <h3>LLM Generation</h3>
+        <p>Retrieved chunks are injected as context into the LLM prompt to generate grounded responses.</p>
+      </div>
+
+    </div>
+
+    <div class="grid">
+
+      <div class="card">
+
+        <div class="card-title">
+          <h2>Knowledge Base</h2>
+          <div class="badge">Input Documents</div>
+        </div>
+
+        <textarea id="documentInput">
+SAP SNC authentication failures usually happen because of Kerberos misconfiguration, SPN mismatch, expired tickets, or missing SNC libraries.
+
+Vector databases are used in Retrieval-Augmented Generation systems to store embeddings and perform semantic similarity search.
+
+RAG systems reduce hallucinations by providing external context to Large Language Models during answer generation.
+
+Chunking strategy is critical because improper chunk sizes reduce retrieval quality and semantic relevance.
+
+ServiceNow AI workflows can automate enterprise incident triaging and reduce manual troubleshooting effort.
+        </textarea>
+
+        <div class="button-group">
+          <button class="primary-btn" onclick="processRAG()">
+            Run RAG Pipeline
+          </button>
+
+          <button class="secondary-btn" onclick="loadSample()">
+            Load Sample Data
+          </button>
+
+          <button class="secondary-btn" onclick="clearAllData()">
+            Clear
+          </button>
+        </div>
+
+        <div class="legend">
+
+          <div class="legend-item">
+            <h4>What is Chunking?</h4>
+            <p>
+              Chunking splits large documents into smaller sections. Instead of retrieving entire PDFs, the RAG system retrieves only highly relevant chunks.
+            </p>
+          </div>
+
+          <div class="legend-item">
+            <h4>What are Embeddings?</h4>
+            <p>
+              Embeddings are numerical vector representations of text meaning. Similar concepts generate similar vectors.
+            </p>
+          </div>
+
+          <div class="legend-item">
+            <h4>What is Vector Search?</h4>
+            <p>
+              Vector databases compare query embeddings with stored chunk embeddings using cosine similarity or nearest-neighbor search.
+            </p>
+          </div>
+
+        </div>
+
+      </div>
+
+      <div class="card">
+
+        <div class="card-title">
+          <h2>Query & Retrieval</h2>
+          <div class="badge">Runtime Flow</div>
+        </div>
+
+        <input
+          id="queryInput"
+          value="Why is SNC authentication failing in SAP?"
+        />
+
+        <div class="button-group">
+          <button class="primary-btn" onclick="runQuery()">
+            Retrieve Context
+          </button>
+        </div>
+
+        <div class="flow">
+          <div class="flow-box">User Query</div>
+          <div class="arrow">→</div>
+          <div class="flow-box">Embedding</div>
+          <div class="arrow">→</div>
+          <div class="flow-box">Similarity Search</div>
+          <div class="arrow">→</div>
+          <div class="flow-box">Top Chunks</div>
+          <div class="arrow">→</div>
+          <div class="flow-box">LLM Response</div>
+        </div>
+
+        <div id="retrievalArea"></div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+  <script>
+
+    let chunks = [];
+
+    function fakeEmbedding(text) {
+      const values = [];
+
+      for (let i = 0; i < 8; i++) {
+        const char = text.charCodeAt(i % text.length) || 65;
+        values.push((char / 100).toFixed(2));
+      }
+
+      return values;
+    }
+
+    function processRAG() {
+
+      const text = document.getElementById('documentInput').value;
+
+      chunks = text
+        .split('\n')
+        .map(chunk => chunk.trim())
+        .filter(chunk => chunk.length > 0);
+
+      const retrievalArea = document.getElementById('retrievalArea');
+
+      retrievalArea.innerHTML = `
+        <div class="llm-box">
+          <h3>📚 Chunked Knowledge Base</h3>
+          <p>
+            The original document has been split into <strong>${chunks.length}</strong> chunks.
+            Each chunk is converted into vector embeddings and stored inside a vector database.
+          </p>
+        </div>
+      `;
+
+      const chunkGrid = document.createElement('div');
+      chunkGrid.className = 'chunk-grid';
+
+      chunks.forEach((chunk, index) => {
+
+        const embedding = fakeEmbedding(chunk);
+
+        const div = document.createElement('div');
+        div.className = 'chunk';
+
+        div.innerHTML = `
+          <div class="chunk-header">
+            <div class="chunk-id">CHUNK ${index + 1}</div>
+            <div class="score">VECTOR READY</div>
+          </div>
+
+          <p>${chunk}</p>
+
+          <div class="vector-box">
+            Embedding Vector → [${embedding.join(', ')}]
+          </div>
+        `;
+
+        chunkGrid.appendChild(div);
+      });
+
+      retrievalArea.appendChild(chunkGrid);
+    }
+
+    function runQuery() {
+
+      if (chunks.length === 0) {
+        processRAG();
+      }
+
+      const query = document.getElementById('queryInput').value.toLowerCase();
+
+      const scoredChunks = chunks.map((chunk, index) => {
+
+        let score = 0;
+
+        const queryWords = query.split(' ');
+
+        queryWords.forEach(word => {
+          if (chunk.toLowerCase().includes(word)) {
+            score += 1;
+          }
+        });
+
+        return {
+          chunk,
+          index,
+          score
+        };
+      });
+
+      scoredChunks.sort((a, b) => b.score - a.score);
+
+      const topChunks = scoredChunks.slice(0, 3);
+
+      const retrievalArea = document.getElementById('retrievalArea');
+
+      retrievalArea.innerHTML = `
+        <div class="llm-box">
+          <h3>🔍 Query Embedding Generated</h3>
+          <p>
+            The user query was converted into an embedding vector and matched against stored vectors in the vector database using semantic similarity search.
+          </p>
+
+          <div class="vector-box">
+            Query Vector → [${fakeEmbedding(query).join(', ')}]
+          </div>
+        </div>
+      `;
+
+      const chunkGrid = document.createElement('div');
+      chunkGrid.className = 'chunk-grid';
+
+      topChunks.forEach((item, rank) => {
+
+        const div = document.createElement('div');
+        div.className = 'chunk retrieved';
+
+        div.innerHTML = `
+          <div class="chunk-header">
+            <div class="chunk-id">TOP MATCH ${rank + 1}</div>
+            <div class="score">SIMILARITY: ${(item.score * 12 + 65)}%</div>
+          </div>
+
+          <p>${item.chunk}</p>
+
+          <div class="vector-box">
+            Retrieved because semantic similarity matched the query intent.
+          </div>
+        `;
+
+        chunkGrid.appendChild(div);
+      });
+
+      retrievalArea.appendChild(chunkGrid);
+
+      const combinedContext = topChunks
+        .map(item => item.chunk)
+        .join(' ');
+
+      const llm = document.createElement('div');
+      llm.className = 'llm-box';
+
+      llm.innerHTML = `
+        <h3>🤖 Final LLM Context Building</h3>
+
+        <p>
+          <strong>User Query:</strong><br><br>
+          ${query}
+        </p>
+
+        <br>
+
+        <p>
+          <strong>Retrieved Context:</strong><br><br>
+          ${combinedContext}
+        </p>
+
+        <br>
+
+        <p>
+          <strong>Generated Response:</strong><br><br>
+          Based on the retrieved context, SNC authentication issues in SAP are commonly caused by Kerberos misconfiguration, SPN mismatches, expired tickets, or missing SNC libraries. The RAG system retrieved only the relevant troubleshooting chunks instead of searching the full document.
+        </p>
+      `;
+
+      retrievalArea.appendChild(llm);
+    }
+
+    function loadSample() {
+
+      document.getElementById('documentInput').value = `
+SAP SNC authentication failures usually happen because of Kerberos misconfiguration, SPN mismatch, expired tickets, or missing SNC libraries.
+
+Vector databases are used in Retrieval-Augmented Generation systems to store embeddings and perform semantic similarity search.
+
+RAG systems reduce hallucinations by providing external context to Large Language Models during answer generation.
+
+Chunking strategy is critical because improper chunk sizes reduce retrieval quality and semantic relevance.
+
+Embeddings convert text into high-dimensional numerical vectors representing semantic meaning.
+
+ServiceNow AI workflows can automate enterprise incident triaging and reduce manual troubleshooting effort.
+
+Hybrid search combines semantic search with keyword-based BM25 retrieval for better accuracy.
+      `;
+
+      document.getElementById('queryInput').value = 'How does RAG reduce hallucinations?';
+
+      processRAG();
+    }
+
+    function clearAllData() {
+
+      document.getElementById('documentInput').value = '';
+      document.getElementById('queryInput').value = '';
+      document.getElementById('retrievalArea').innerHTML = '';
+      chunks = [];
+    }
+
+    processRAG();
+
+  </script>
+
+</body>
+</html>
